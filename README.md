@@ -247,6 +247,13 @@ python scripts/contact_regime_report.py data/contact_counts_template.csv
 
 The template header is the count sheet. Geography is not inferred from a label.
 
+The live model is a Jeffreys Dirichlet-multinomial in `src/ball001/contact_posterior.py`. Each new session is scored with the log predictive density of the posterior before that session, then the counts are added. Posterior means have a closed form. A seeded Monte Carlo draw supplies a 95 percent interval. The checkpoint is a JSON file of the counts, so a repeated sheet is not added twice.
+
+```bash
+python scripts/contact_regime_report.py counts.csv --state posterior.json --update
+python scripts/contact_regime_report.py --state posterior.json --diff current target
+```
+
 ---
 
 ## 6. Experimental Architecture
