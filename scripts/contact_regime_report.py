@@ -91,7 +91,11 @@ def main(argv: list[str] | None = None) -> int:
             missing = baseline_label if baseline is None else comparison_label
             print(f"no sample labeled {missing!r}", file=sys.stderr)
             return 2
-        diff = diff_profiles(baseline, comparison)
+        try:
+            diff = diff_profiles(baseline, comparison)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     evaluation = None
     if args.hypothesis is not None:

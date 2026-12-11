@@ -367,3 +367,87 @@ def test_cli_lists_hypotheses_and_reports_a_gap(tmp_path: Path) -> None:
     assert report.returncode == 0
     assert "Largest added regime: hand_set" in report.stdout
     assert "not a regional measurement" in report.stdout
+
+
+def test_diff_refuses_a_sample_with_no_assigned_contacts() -> None:
+    empty = profile_contacts("current-log", {})
+    target = profile_contacts("target", _counts(hand_set=40))
+
+    with pytest.raises(ValueError, match="current-log"):
+        diff_profiles(empty, target)
+
+
+def test_exact_share_boundary_uses_the_count_ratio() -> None:
+    baseline = profile_contacts("baseline", _counts(platform_pass=15, hand_set=25))
+    comparison = profile_contacts("comparison", _counts(platform_pass=13, hand_set=27))
+    opposite = profile_contacts("opposite", _counts(platform_pass=17, hand_set=23))
+    hypothesis = hypothesis_by_id("midwest-platform-vs-california-hand")
+
+    # Binary division puts this exact 1/20 shift just under the float cutoff.
+    float_delta = (13 / 40) - (15 / 40)
+    assert abs(float_delta) < 0.05
+
+    agreed = evaluate_hypothesis(hypothesis, baseline, comparison)
+    disagreed = evaluate_hypothesis(hypothesis, baseline, opposite)
+
+    assert agreed.status is DirectionStatus.DIRECTION_AGREES
+    assert disagreed.status is DirectionStatus.DIRECTION_DISAGREES
+    assert {check.outcome for check in agreed.checks} == {"agree"}
+    assert {check.outcome for check in disagreed.checks} == {"disagree"}
+
+
+def test_unspecified_surface_is_missing_not_a_contradiction() -> None:
+    indoor = profile_contacts("gym", _counts(platform_pass=40))
+    beach = profile_contacts("sand", _counts(hand_set=40))
+    wet_gym = profile_contacts("wet-gym", _counts(platform_pass=40), surface="wet")
+    hypothesis = hypothesis_by_id("beach-wet-vs-indoor-dry")
+
+    missing = evaluate_hypothesis(hypothesis, indoor, beach)
+    contradicted = evaluate_hypothesis(hypothesis, wet_gym, beach)
+
+    assert indoor.surface == "unspecified"
+    assert missing.status is DirectionStatus.NO_CLEAR_SHIFT
+    assert missing.checks[0].outcome == "unclear"
+    assert contradicted.status is DirectionStatus.DIRECTION_DISAGREES
+
+
+def test_utf8_bom_count_sheet_loads(tmp_path: Path) -> None:
+    path = tmp_path / "counts.csv"
+    body = REGIME_HEADER + "\ngym,dry,30,0,0,0,0,0\n"
+    path.write_bytes(b"\xef\xbb\xbf" + body.encode("utf-8"))
+
+    (gym,) = load_profiles(path)
+
+    assert gym.label == "gym"
+    assert dict(gym.counts)[ContactRegime.PLATFORM_PASS] == 30
+
+
+def test_cli_refuses_a_diff_with_no_assigned_contacts(tmp_path: Path) -> None:
+    path = tmp_path / "counts.csv"
+    path.write_text(
+        REGIME_HEADER + "\n"
+        "current,unspecified,0,0,0,0,0,0\n"
+        "target,unspecified,0,40,0,0,0,0\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = "src"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/contact_regime_report.py",
+            str(path),
+            "--diff",
+            "current",
+            "target",
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 2
+    assert "current" in result.stderr
+    assert "Largest added regime" not in result.stdout

@@ -1,14 +1,15 @@
 """Count volleyball contacts by regime and report which ball functions they load.
 
-Regional coaching tendencies become usable here only as contact mixes: platform
-pass, hand set, attack, jump serve, float serve, and block touch. A profile
-describes one counted sample. A diff describes two counted samples. A regional
-hypothesis is a predicted sign on that diff, and its evidence label stays
-UNKNOWN. Geography is never read out of a label, and an unresolved skill code
-is never filled in from a region.
+The model is the counts. A sample is a vector of nonnegative integers over six
+regimes. Shares exist only when the assigned total is positive, and they are
+the count divided by that total. A diff is the difference of two such share
+vectors. A ball function's load is the sum of shares for the regimes that
+stress it. A regional hypothesis is a predicted sign on that difference. It is
+not a parameter, not a prior, and not a way to fill in a missing contact. Its
+evidence label stays UNKNOWN.
 
-Reporting thresholds in hypothesis checks are display rules. They are not a
-statistical test and they do not measure a region.
+Serve, reception, dig, and set codes do not enter the counts. Geography is
+never read out of a label. Display thresholds are not a statistical test.
 """
 
 from __future__ import annotations
@@ -18,11 +19,13 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from fractions import Fraction
 from pathlib import Path
 
 EVIDENCE_UNKNOWN = "UNKNOWN"
 MIN_CONTACTS_FOR_DIRECTION = 30
-CLEAR_SHARE_SHIFT = 0.05
+CLEAR_SHARE_SHIFT_EXACT = Fraction(1, 20)
+CLEAR_SHARE_SHIFT = float(CLEAR_SHARE_SHIFT_EXACT)
 CLEAR_ENTROPY_SHIFT_BITS = 0.15
 MULTI_REGIME_SHARE = 0.15
 
@@ -766,8 +769,14 @@ def diff_profiles(baseline: ContactProfile, comparison: ContactProfile) -> Profi
 
     A positive delta means the comparison sample has a higher share of that
     regime. For a practice gap, pass the current log as baseline and the
-    target mix as comparison.
+    target mix as comparison. A sample with no assigned contacts has no share
+    to compare, so the diff is refused.
     """
+
+    empty = [profile.label for profile in (baseline, comparison) if profile.total == 0]
+    if empty:
+        names = ", ".join(empty)
+        raise ValueError(f"cannot diff a sample with no assigned contacts: {names}")
 
     baseline_shares = dict(baseline.shares)
     comparison_shares = dict(comparison.shares)
@@ -799,10 +808,27 @@ def largest_positive_gap(diff: ProfileDiff) -> RegimeDelta | None:
     return max(positives, key=lambda delta: (delta.delta_share, delta.regime.value))
 
 
-def _shift_outcome(observed: float, sign: int, threshold: float) -> str:
+def _share_delta(
+    baseline: ContactProfile,
+    comparison: ContactProfile,
+    regime: ContactRegime,
+) -> Fraction:
+    baseline_counts = dict(baseline.counts)
+    comparison_counts = dict(comparison.counts)
+    return Fraction(comparison_counts[regime], comparison.total) - Fraction(
+        baseline_counts[regime], baseline.total
+    )
+
+
+def _shift_outcome(
+    observed: Fraction | float,
+    sign: int,
+    threshold: Fraction | float,
+) -> str:
     if abs(observed) < threshold:
         return "unclear"
-    agrees = (observed > 0.0 and sign > 0) or (observed < 0.0 and sign < 0)
+    observed_positive = observed > 0
+    agrees = (observed_positive and sign > 0) or (not observed_positive and sign < 0)
     return "agree" if agrees else "disagree"
 
 
@@ -863,20 +889,16 @@ def evaluate_hypothesis(
             role + statement,
         )
 
-    share_lookup = {
-        delta.regime: delta.delta_share
-        for delta in diff_profiles(baseline, comparison).deltas
-    }
     checks: list[ShiftCheck] = []
     for regime, sign in hypothesis.share_shifts:
-        observed = share_lookup[regime]
+        observed = _share_delta(baseline, comparison, regime)
         direction = "higher" if sign > 0 else "lower"
         checks.append(
             ShiftCheck(
                 regime.value,
                 f"comparison {direction} than baseline",
-                f"delta {observed:+.3f}",
-                _shift_outcome(observed, sign, CLEAR_SHARE_SHIFT),
+                f"delta {float(observed):+.3f}",
+                _shift_outcome(observed, sign, CLEAR_SHARE_SHIFT_EXACT),
             )
         )
     if hypothesis.entropy_shift != 0:
@@ -894,13 +916,24 @@ def evaluate_hypothesis(
         )
     if hypothesis.surface_pair is not None:
         expected_baseline, expected_comparison = hypothesis.surface_pair
-        matched = (baseline.surface, comparison.surface) == hypothesis.surface_pair
+        observed_pair = (baseline.surface, comparison.surface)
+        if observed_pair == hypothesis.surface_pair:
+            surface_outcome = "agree"
+        elif any(
+            observed != "unspecified" and observed != expected
+            for observed, expected in zip(
+                observed_pair, hypothesis.surface_pair, strict=True
+            )
+        ):
+            surface_outcome = "disagree"
+        else:
+            surface_outcome = "unclear"
         checks.append(
             ShiftCheck(
                 "surface",
                 f"baseline {expected_baseline}, comparison {expected_comparison}",
                 f"baseline {baseline.surface}, comparison {comparison.surface}",
-                "agree" if matched else "disagree",
+                surface_outcome,
             )
         )
     outcomes = {check.outcome for check in checks}
@@ -937,7 +970,7 @@ def _parse_count(raw: str, column: str, line_number: int) -> int:
 
 
 def _read_rows(path: Path) -> tuple[tuple[str, ...], list[tuple[int, dict[str, str]]]]:
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None:
             raise ValueError(f"{path} has no header")
