@@ -236,6 +236,24 @@ For equivalent trajectories, adaptation can be evaluated through changes in forc
 
 This distinguishes **output equivalence** from **interaction equivalence**.
 
+### Contact-regime counts
+
+A regional tendency is usable here when it is a counted mix of platform passes, hand sets, attacks, jump serves, float serves, and block touches. `src/ball001/contact_regimes.py` profiles that mix, names the ball functions and existing studies it stresses, and diffs two samples. The diff is a practice gap when the second sample is a target mix. Regional hypotheses are predicted signs on a diff the caller supplies, and every one stays `UNKNOWN`. Serve, reception, dig, and set codes in a match file stay unresolved, because those codes do not record contact surface or serve type.
+
+```bash
+python scripts/contact_regime_report.py --list-hypotheses
+python scripts/contact_regime_report.py data/contact_counts_template.csv
+```
+
+The template header is the count sheet. Geography is not inferred from a label.
+
+The live model is a Jeffreys Dirichlet-multinomial in `src/ball001/contact_posterior.py`. Each new session is scored with the log predictive density of the posterior before that session, then the counts are added. Posterior means have a closed form. A seeded Monte Carlo draw supplies a 95 percent interval. The checkpoint is a JSON file of the counts, so a repeated sheet is not added twice.
+
+```bash
+python scripts/contact_regime_report.py counts.csv --state posterior.json --update
+python scripts/contact_regime_report.py --state posterior.json --diff current target
+```
+
 ---
 
 ## 6. Experimental Architecture
