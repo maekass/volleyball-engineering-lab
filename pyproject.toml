@@ -21,6 +21,9 @@ dev = [
     "pytest==9.1.1",
     "ruff==0.16.4",
 ]
+viewer = [
+    "ocp-vscode==4.4.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
