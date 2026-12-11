@@ -19,18 +19,19 @@ from ball001.contact_regimes import (
     profile_from_skill_tally,
 )
 from ball001.design import BALL_001
+from ball001.vscode_viewer import show_model
 
 
-def _cap_volume(radius_mm: float, plane_z_mm: float) -> float:
-    height_mm = radius_mm - plane_z_mm
-    return math.pi * height_mm**2 * (3.0 * radius_mm - height_mm) / 3.0
-
-
-def _pad_volume(radius_mm: float, thickness_mm: float, half_angle_rad: float) -> float:
-    plane_z_mm = radius_mm * math.cos(half_angle_rad)
-    return _cap_volume(radius_mm + thickness_mm, plane_z_mm) - _cap_volume(
-        radius_mm,
-        plane_z_mm,
+def _sector_shell_volume(
+    radius_mm: float,
+    thickness_mm: float,
+    half_angle_rad: float,
+) -> float:
+    outer_mm = radius_mm + thickness_mm
+    return (
+        (2.0 * math.pi / 3.0)
+        * (1.0 - math.cos(half_angle_rad))
+        * (outer_mm**3 - radius_mm**3)
     )
 
 
@@ -77,7 +78,7 @@ def test_unresolved_skill_codes_are_not_drawn() -> None:
     assert solid.patches[0].skin_site == "hand"
 
 
-def test_pad_volume_matches_the_spherical_cap() -> None:
+def test_pad_volume_matches_the_cone_from_the_center() -> None:
     profile = profile_contacts(
         "session",
         {
@@ -92,7 +93,7 @@ def test_pad_volume_matches_the_spherical_cap() -> None:
     )
     volumes = []
     for patch in solid.patches:
-        expected = _pad_volume(
+        expected = _sector_shell_volume(
             solid.radius_mm,
             solid.pad_thickness_mm,
             patch.half_angle_rad,
@@ -108,8 +109,11 @@ def test_pad_volume_matches_the_spherical_cap() -> None:
                 strict=True,
             )
         )
-        assert along > 0.9 * solid.radius_mm
-    assert volumes[0] > volumes[1]
+        expected_along = (
+            solid.radius_mm * (1.0 + math.cos(patch.half_angle_rad)) / 2.0
+        )
+        assert along == pytest.approx(expected_along, rel=0.05)
+    assert volumes[0] / volumes[1] == pytest.approx(3.0, rel=1e-3)
 
 
 def test_equal_counts_make_equal_pads() -> None:
@@ -119,6 +123,22 @@ def test_equal_counts_make_equal_pads() -> None:
 
     assert len(volumes) == len(REGIME_ORDER)
     assert volumes == pytest.approx([volumes[0]] * len(volumes), rel=1e-6)
+
+
+def test_a_rare_count_keeps_its_share_of_the_pad_volume() -> None:
+    solid = contact_solid(
+        profile_contacts(
+            "rare",
+            {
+                ContactRegime.BLOCK_TOUCH: 1,
+                ContactRegime.ATTACK: 999,
+            },
+        )
+    )
+    volumes = {patch.regime: patch.solid.val().Volume() for patch in solid.patches}
+
+    ratio = volumes[ContactRegime.BLOCK_TOUCH] / volumes[ContactRegime.ATTACK]
+    assert ratio == pytest.approx(1 / 999, rel=1e-2)
 
 
 def test_step_export_writes_a_cad_file(tmp_path: Path) -> None:
@@ -132,6 +152,25 @@ def test_step_export_writes_a_cad_file(tmp_path: Path) -> None:
     assert header.startswith("ISO-10303-21")
 
 
+def test_step_export_accepts_the_stp_suffix(tmp_path: Path) -> None:
+    solid = contact_solid(
+        profile_contacts("session", {ContactRegime.BLOCK_TOUCH: 5})
+    )
+    path = tmp_path / "contacts.stp"
+    save_step(assembly_from_solids((solid,)), path)
+
+    assert path.read_text(encoding="utf-8", errors="replace").startswith("ISO-10303-21")
+
+
+def test_step_export_rejects_a_non_step_suffix(tmp_path: Path) -> None:
+    solid = contact_solid(
+        profile_contacts("session", {ContactRegime.BLOCK_TOUCH: 1})
+    )
+
+    with pytest.raises(ValueError, match=r"\.step or \.stp"):
+        save_step(assembly_from_solids((solid,)), tmp_path / "contacts.stl")
+
+
 def test_view_scripts_use_the_vscode_cad_viewer() -> None:
     scripts = Path(__file__).resolve().parents[1] / "scripts"
     view_scripts = sorted(scripts.glob("view_*.py"))
@@ -142,3 +181,23 @@ def test_view_scripts_use_the_vscode_cad_viewer() -> None:
         assert "from ocp_vscode import show" in text
         assert "cadquery.vis" not in text
         assert "https://github.com/bernhard-42/vscode-ocp-cad-viewer" in text
+
+
+def test_show_model_sends_the_assembly_when_a_viewer_is_listening() -> None:
+    seen: list[tuple[object, dict[str, object]]] = []
+
+    def capture(assembly: object, **kwargs: object) -> None:
+        seen.append((assembly, kwargs))
+
+    assert show_model(capture, "assembly", port=3939, port_is_open=True)
+    assert seen == [("assembly", {"render_edges": False})]
+
+
+def test_show_model_stops_when_no_viewer_is_listening(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("show was called")
+
+    assert not show_model(refuse, "assembly", port=None, port_is_open=False)
+    assert "No OCP CAD Viewer is listening" in capsys.readouterr().err

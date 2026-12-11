@@ -1,9 +1,10 @@
 """Draw assigned contact counts as pads on the ball.
 
-A pad exists only where the count is positive. Its spherical cap has solid
-angle proportional to that regime's share of the assigned contacts. The pad
-thickness is the skin thickness. The six directions are display slots so two
-regimes that share a skin site stay apart. A direction is not a measured
+A pad exists only where the count is positive. It is the skin shell inside a
+cone from the ball center. That cone's solid angle is the regime's share of
+the solid angle of a 40° cap, so the visible cap scales with the count. The
+pad thickness is the skin thickness. The six directions are display slots so
+two regimes that share a skin site stay apart. A direction is not a measured
 contact location, and the pad is not a measured deformation.
 
 Unresolved skill-code contacts stay off the ball. A regional hypothesis is not
@@ -148,8 +149,12 @@ def assembly_from_solids(
 
 
 def save_step(assembly: cq.Assembly, path: Path) -> None:
+    if path.suffix.lower() not in {".step", ".stp"}:
+        raise ValueError(
+            f"STEP export path must end in .step or .stp, got {path.name}"
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
-    assembly.export(str(path))
+    assembly.export(str(path), exportType="STEP")
 
 
 def render_contact_solid(solid: ContactSolid) -> str:
@@ -226,14 +231,15 @@ def _axial_pad(
     shell = cq.Workplane("XY").sphere(outer_radius_mm_).cut(
         cq.Workplane("XY").sphere(radius_mm)
     )
-    plane_z = radius_mm * math.cos(half_angle_rad)
-    span = 4.0 * outer_radius_mm_
-    box = (
-        cq.Workplane("XY")
-        .box(span, span, span, centered=(True, True, True))
-        .translate((0.0, 0.0, plane_z + span / 2.0))
+    # Apex at the ball center, so both spherical faces keep half_angle_rad.
+    height_mm = outer_radius_mm_ * 1.2
+    cone = cq.Solid.makeCone(
+        0.0,
+        height_mm * math.tan(half_angle_rad),
+        height_mm,
     )
-    return shell.intersect(box)
+    pad = shell.val().intersect(cone)
+    return cq.Workplane("XY").newObject([pad])
 
 
 def _rotate_from_positive_z(

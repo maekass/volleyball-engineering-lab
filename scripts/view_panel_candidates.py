@@ -9,6 +9,7 @@ from ball001.panel_candidate_cad import (
 from ball001.panel_candidates import (
     BALL001_PANEL_CANDIDATES,
 )
+from ball001.vscode_viewer import show_model
 
 DISPLAY_SPACING_MM = 260.0
 
@@ -89,7 +90,8 @@ def main() -> None:
             )
 
     # https://github.com/bernhard-42/vscode-ocp-cad-viewer
-    show(assembly, render_edges=False)
+    if not show_model(show, assembly):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from ball001.design import BALL_001
 from ball001.volleyball_reference_cad import (
     build_schematic_panel_guides,
 )
+from ball001.vscode_viewer import show_model
 
 
 def main() -> None:
@@ -46,7 +47,8 @@ def main() -> None:
         )
 
     # https://github.com/bernhard-42/vscode-ocp-cad-viewer
-    show(assembly, render_edges=False)
+    if not show_model(show, assembly):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

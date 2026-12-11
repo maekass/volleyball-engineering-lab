@@ -5,6 +5,7 @@ from ball001.cad import build_layer_solids
 from ball001.design import BALL_001
 from ball001.surface import BALL_001_SEAM
 from ball001.surface_cad import build_grooved_skin
+from ball001.vscode_viewer import show_model
 
 DISPLAY_OFFSET_MM = 240.0
 
@@ -32,7 +33,8 @@ def main() -> None:
     )
 
     # https://github.com/bernhard-42/vscode-ocp-cad-viewer
-    show(assembly, render_edges=False)
+    if not show_model(show, assembly):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

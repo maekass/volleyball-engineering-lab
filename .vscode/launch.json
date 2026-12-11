@@ -2,7 +2,16 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Contact regimes in OCP CAD Viewer",
+      "name": "Current Python file in OCP CAD Viewer",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Contact regimes example in OCP CAD Viewer",
       "type": "debugpy",
       "request": "launch",
       "program": "scripts/view_contact_regimes.py",

@@ -24,6 +24,7 @@ from ball001.contact_geometry import (
     save_step,
 )
 from ball001.contact_regimes import ContactRegime, load_profiles, profile_contacts
+from ball001.vscode_viewer import show_model
 
 EXAMPLE_COUNTS: dict[ContactRegime, int] = {
     ContactRegime.PLATFORM_PASS: 40,
@@ -99,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         from ocp_vscode import show
 
         # https://github.com/bernhard-42/vscode-ocp-cad-viewer
-        show(assembly, render_edges=False)
+        if not show_model(show, assembly):
+            return 1
     return 0
 
 

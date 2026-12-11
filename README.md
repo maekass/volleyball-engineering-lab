@@ -256,7 +256,7 @@ python scripts/contact_regime_report.py --state posterior.json --diff current ta
 
 The same counts are the 3D model. `src/ball001/contact_geometry.py` puts a pad on the ball for each regime with a positive count. The pad's spherical cap has solid angle proportional to that regime's share of the assigned contacts, and its thickness is the skin thickness. A zero count is no pad. Unresolved skill codes are not drawn. The six pad directions are display slots so regimes that share a skin site stay apart. They are not measured contact locations, and the pad is not a measured deformation.
 
-The viewer is the [OCP CAD Viewer](https://github.com/bernhard-42/vscode-ocp-cad-viewer) VS Code extension. The `scripts/view_*.py` scripts call `ocp_vscode.show`. Open the repo in VS Code, install the recommended extension, and run a view script with Run Without Debugging.
+The viewer is the [OCP CAD Viewer](https://github.com/bernhard-42/vscode-ocp-cad-viewer) VS Code extension. The `scripts/view_*.py` scripts call `ocp_vscode.show`. Open the view script in VS Code so the extension starts the viewer, then Run Without Debugging with **Current Python file in OCP CAD Viewer**. **Contact regimes example in OCP CAD Viewer** draws the example count. If no viewer is listening, the script stops and says so.
 
 ```bash
 pip install -e ".[viewer]"
