@@ -1,5 +1,5 @@
 import cadquery as cq
-from cadquery.vis import show
+from ocp_vscode import show
 
 from ball001.cad import build_layer_solids
 from ball001.design import BALL_001
@@ -31,11 +31,8 @@ def main() -> None:
         loc=cq.Location((DISPLAY_OFFSET_MM, 0.0, 0.0)),
     )
 
-    show(
-        assembly,
-        title="BALL 001 — Smooth vs Grooved Skin",
-        edges=False,
-    )
+    # https://github.com/bernhard-42/vscode-ocp-cad-viewer
+    show(assembly, render_edges=False)
 
 
 if __name__ == "__main__":

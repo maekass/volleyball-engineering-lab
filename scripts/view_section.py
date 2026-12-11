@@ -1,5 +1,5 @@
 import cadquery as cq
-from cadquery.vis import show
+from ocp_vscode import show
 
 from ball001.cad import build_half_section_layers
 from ball001.design import BALL_001
@@ -27,7 +27,8 @@ def main() -> None:
             color=color,
         )
 
-    show(assembly)
+    # https://github.com/bernhard-42/vscode-ocp-cad-viewer
+    show(assembly, render_edges=False)
 
 
 if __name__ == "__main__":

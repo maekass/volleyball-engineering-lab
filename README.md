@@ -57,7 +57,7 @@ Volley Lab demonstrates applied work across computational engineering, product d
 - **Finite Element Analysis:** FEniCSx, DOLFINx, PETSc, CalculiX
 - **Dynamics / Contact:** NVIDIA Warp
 - **CFD:** OpenFOAM
-- **Visualization:** VTK, PyVista, ParaView
+- **Visualization:** OCP CAD Viewer (VS Code), VTK, PyVista, ParaView
 - **Optimization / Sensitivity:** SALib, Optuna, scikit-learn, CasADi, NLopt
 - **Experiment Tracking / Configuration:** MLflow, Hydra, Pydantic
 - **Lifecycle Analysis:** Brightway
@@ -252,6 +252,16 @@ The live model is a Jeffreys Dirichlet-multinomial in `src/ball001/contact_poste
 ```bash
 python scripts/contact_regime_report.py counts.csv --state posterior.json --update
 python scripts/contact_regime_report.py --state posterior.json --diff current target
+```
+
+The same counts are the 3D model. `src/ball001/contact_geometry.py` puts a pad on the ball for each regime with a positive count. The pad's spherical cap has solid angle proportional to that regime's share of the assigned contacts, and its thickness is the skin thickness. A zero count is no pad. Unresolved skill codes are not drawn. The six pad directions are display slots so regimes that share a skin site stay apart. They are not measured contact locations, and the pad is not a measured deformation.
+
+The viewer is the [OCP CAD Viewer](https://github.com/bernhard-42/vscode-ocp-cad-viewer) VS Code extension. The `scripts/view_*.py` scripts call `ocp_vscode.show`. Open the repo in VS Code, install the recommended extension, and run a view script with Run Without Debugging.
+
+```bash
+pip install -e ".[viewer]"
+python scripts/view_contact_regimes.py counts.csv
+python scripts/view_contact_regimes.py --example
 ```
 
 ---
@@ -566,7 +576,7 @@ The repository includes a reproducible installation bundle for the volleyball sh
 - **Current structural FEA:** CalculiX
 - **Planned independent structural verification:** FEniCSx / DOLFINx
 - **Dynamics / contact expansion:** NVIDIA Warp
-- **Visualization:** PyVista, VTK, ParaView
+- **Visualization:** OCP CAD Viewer (VS Code), PyVista, VTK, ParaView
 - **CFD expansion:** OpenFOAM through Docker; ANSYS Fluent if available
 - **Optimization:** Optuna, SALib, scikit-learn
 - **Experiment tracking:** MLflow

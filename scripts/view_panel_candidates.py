@@ -1,5 +1,5 @@
 import cadquery as cq
-from cadquery.vis import show
+from ocp_vscode import show
 
 from ball001.cad import outer_radius_mm
 from ball001.design import BALL_001
@@ -88,13 +88,8 @@ def main() -> None:
                 ),
             )
 
-    show(
-        assembly,
-        title=(
-            "BALL 001 — "
-            "8 / 12 / 18 Region Candidates"
-        ),
-    )
+    # https://github.com/bernhard-42/vscode-ocp-cad-viewer
+    show(assembly, render_edges=False)
 
 
 if __name__ == "__main__":

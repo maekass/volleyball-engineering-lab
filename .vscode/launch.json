@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Contact regimes in OCP CAD Viewer",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "scripts/view_contact_regimes.py",
+      "args": ["--example"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    }
+  ]
+}

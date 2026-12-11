@@ -1,5 +1,5 @@
 import cadquery as cq
-from cadquery.vis import show
+from ocp_vscode import show
 
 from ball001.design import BALL_001
 from ball001.surface import BALL_001_SEAM
@@ -59,11 +59,8 @@ def main() -> None:
             ),
         )
 
-    show(
-        assembly,
-        title="BALL 001 — Seam Topology Comparison",
-        edges=False,
-    )
+    # https://github.com/bernhard-42/vscode-ocp-cad-viewer
+    show(assembly, render_edges=False)
 
 
 if __name__ == "__main__":
