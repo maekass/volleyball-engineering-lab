@@ -16,6 +16,8 @@ env/
 # IDE
 .vscode/*
 !.vscode/mcp.json
+!.vscode/extensions.json
+!.vscode/launch.json
 
 # Generated engineering outputs
 exports/
